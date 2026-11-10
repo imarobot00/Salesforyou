@@ -1,0 +1,136 @@
+name: salespilot
+
+# Shared by every service that runs the backend image.
+x-backend: &backend
+  build: ./backend
+  image: salespilot-backend
+  environment: &backend-env
+    APP_ENV: ${APP_ENV:-development}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    API_KEY: ${API_KEY:?Set API_KEY in .env}
+    POSTGRES_USER: ${POSTGRES_USER}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    POSTGRES_DB: ${POSTGRES_DB}
+    # Inside the Compose network the database is reached by service name and container port.
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Runs once on every `up` and exits; the backend starts only after it succeeds.
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Not started by `up`. Load the catalogue with: docker compose run --rm seed
+  seed:
+    <<: *backend
+    profiles: ["tools"]
+    command: ["python", "-m", "app.database.seed", "/data/products.json"]
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  backend:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      # Only this service calls the LLM, so only it receives the key.
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-120b}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_JSON_MODE: ${LLM_JSON_MODE:-true}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+      RFQ_DUPLICATE_WINDOW_HOURS: ${RFQ_DUPLICATE_WINDOW_HOURS:-24}
+      CURRENCY: ${CURRENCY:-NPR}
+      TAX_RATE: ${TAX_RATE:-0.13}
+      QUOTATION_VALIDITY_DAYS: ${QUOTATION_VALIDITY_DAYS:-15}
+      BUSINESS_TIMEZONE: ${BUSINESS_TIMEZONE:-Asia/Kathmandu}
+      COMPANY_NAME: ${COMPANY_NAME:-SalesPilot Apparel Wholesale}
+      FOLLOW_UP_DAYS: ${FOLLOW_UP_DAYS:-[3, 7]}
+      # Where the backend reaches n8n to resume a workflow waiting for an approval.
+      N8N_INTERNAL_URL: http://n8n:5678
+      EVAL_PAUSE_SECONDS: ${EVAL_PAUSE_SECONDS:-8}
+      MANUAL_MINUTES_PER_RFQ: ${MANUAL_MINUTES_PER_RFQ:-15}
+    volumes:
+      # Evaluation runs started through the API read the dataset, the thresholds
+      # and the seed catalogue from the repository.
+      - ./evaluation:/evaluation:ro
+      - ./data:/data:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.6.4
+    environment:
+      TZ: Asia/Kathmandu
+      GENERIC_TIMEZONE: Asia/Kathmandu
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:5678/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  dashboard:
+    build: ./dashboard
+    environment:
+      SALESPILOT_API_URL: http://backend:8000
+      SALESPILOT_API_KEY: ${API_KEY}
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  postgres_data:
+  n8n_data:
