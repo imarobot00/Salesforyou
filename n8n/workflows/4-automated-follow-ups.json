@@ -1,0 +1,746 @@
+{
+  "id": "spW4FollowUps",
+  "name": "SalesPilot 4 - Automated Follow-ups",
+  "active": false,
+  "nodes": [
+    {
+      "id": "d49e73dd-ee21-5103-a500-6e2947adada3",
+      "name": "Every hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fc0ed2f9-2b13-58e9-b965-ddd4bb26d536",
+      "name": "Run now",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "follow-ups-run",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "898d4451-3eeb-5e3e-a6e9-c251ac4310f4",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      }
+    },
+    {
+      "id": "3c2484cf-1ef7-5014-9ea2-b043cc33b73c",
+      "name": "Find due reminders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://backend:8000/api/v1/follow-ups/due",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5b4e0f68-f30e-58aa-bae3-efd4a8aa32c2",
+      "name": "Start one reminder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/follow-up-reminder",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ follow_up_id: $json.id }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "89e5a7ee-30ef-5e06-b173-0f5830bca349",
+      "name": "Reminder requested",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        600
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "follow-up-reminder",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "835b2d8d-658c-5c59-be7c-17990c884797",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      }
+    },
+    {
+      "id": "685e54e9-8c2d-57ad-9d62-efd6825deb28",
+      "name": "Draft reminder (AI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        600
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/v1/follow-ups/{{ parseInt($('Reminder requested').first().json.body.follow_up_id) }}/draft",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ callback_url: $execution.resumeUrl }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "57ef1c5e-2daa-5aee-8850-69b133377c0c",
+      "name": "Approval",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        480,
+        600
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "approval_id",
+              "value": "={{ $json.id }}",
+              "type": "number"
+            },
+            {
+              "id": "a2",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "kind",
+              "value": "={{ $json.entity_type }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "84d517db-33e2-5ab7-912e-5b6ccaf3e8c3",
+      "name": "Log approval requested",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'follow_up', n8n_execution_id: String($execution.id), rfq_id: $('Draft reminder (AI)').first().json.context?.rfq_id ?? null, step: $json.kind + '_approval_requested', status: 'succeeded' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "1709ec2b-a737-59f1-9ddf-0fb90dc5de98",
+      "name": "Decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        720,
+        600
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6cc971bf-69ef-4eeb-b856-cc07438ed0f8",
+                    "leftValue": "={{ ['approved', 'edited'].includes($json.status) ? 'granted' : $json.status === 'rejected' ? 'rejected' : $runIndex < 72 ? 'wait' : 'timed_out' }}",
+                    "rightValue": "granted",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "granted"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "aeedf0d2-a578-4817-9766-fc06ee51094f",
+                    "leftValue": "={{ ['approved', 'edited'].includes($json.status) ? 'granted' : $json.status === 'rejected' ? 'rejected' : $runIndex < 72 ? 'wait' : 'timed_out' }}",
+                    "rightValue": "rejected",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "rejected"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1493195a-df04-48e9-9265-453b33d8e224",
+                    "leftValue": "={{ ['approved', 'edited'].includes($json.status) ? 'granted' : $json.status === 'rejected' ? 'rejected' : $runIndex < 72 ? 'wait' : 'timed_out' }}",
+                    "rightValue": "wait",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "wait"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a1d62871-3880-418c-bd66-432665265e55",
+                    "leftValue": "={{ ['approved', 'edited'].includes($json.status) ? 'granted' : $json.status === 'rejected' ? 'rejected' : $runIndex < 72 ? 'wait' : 'timed_out' }}",
+                    "rightValue": "timed_out",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "timed_out"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2cbdbdc6-a9c6-5ffc-ac72-72af5feafc8a",
+      "name": "Wait for human decision",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.3,
+      "position": [
+        960,
+        800
+      ],
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 1,
+        "resumeUnit": "hours",
+        "options": {}
+      },
+      "webhookId": "21460b2d-979c-5638-a2b6-964ec26e3d89"
+    },
+    {
+      "id": "02f677c7-af81-5525-84f6-beb48c0118a2",
+      "name": "Check approval",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        800
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=http://backend:8000/api/v1/approvals/{{ $('Approval').first().json.approval_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "4b01210f-c4f7-5eb2-8b03-39992a6e7958",
+      "name": "Send approved message (simulated)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/v1/approvals/{{ $('Approval').first().json.approval_id }}/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "1ad476ff-921f-5b09-9e25-3e1b1e93b245",
+      "name": "Log message sent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'follow_up', n8n_execution_id: String($execution.id), rfq_id: $('Draft reminder (AI)').first().json.context?.rfq_id ?? null, step: 'message_sent', status: 'succeeded' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b8b169af-605f-5e3b-b694-abbaf908a49f",
+      "name": "Log rejected",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        600
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'follow_up', n8n_execution_id: String($execution.id), rfq_id: $('Draft reminder (AI)').first().json.context?.rfq_id ?? null, step: 'approval_rejected', status: 'succeeded' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "1e70a64c-5f3a-5908-90db-702eee7fd5fe",
+      "name": "Log approval timed out",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        1000
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'follow_up', n8n_execution_id: String($execution.id), rfq_id: $('Draft reminder (AI)').first().json.context?.rfq_id ?? null, step: 'approval_timed_out', status: 'failed', error: 'No decision within 72 hours. The message is still waiting on the Approvals page.' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "81318577-4179-59af-81c9-1e20db54c5b9",
+      "name": "Log failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1440,
+        1000
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'follow_up', n8n_execution_id: String($execution.id), rfq_id: $('Draft reminder (AI)').isExecuted ? ($('Draft reminder (AI)').first().json.context?.rfq_id ?? null) : null, step: $prevNode.name.slice(0, 100), status: 'failed', error: (typeof $json.error === 'string' ? $json.error : ($json.error?.message ?? JSON.stringify($json))).slice(0, 4000) }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Draft reminder (AI)": {
+      "main": [
+        [
+          {
+            "node": "Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval": {
+      "main": [
+        [
+          {
+            "node": "Log approval requested",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision": {
+      "main": [
+        [
+          {
+            "node": "Send approved message (simulated)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log rejected",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait for human decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log approval timed out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for human decision": {
+      "main": [
+        [
+          {
+            "node": "Check approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check approval": {
+      "main": [
+        [
+          {
+            "node": "Decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send approved message (simulated)": {
+      "main": [
+        [
+          {
+            "node": "Log message sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every hour": {
+      "main": [
+        [
+          {
+            "node": "Find due reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now": {
+      "main": [
+        [
+          {
+            "node": "Find due reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find due reminders": {
+      "main": [
+        [
+          {
+            "node": "Start one reminder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reminder requested": {
+      "main": [
+        [
+          {
+            "node": "Draft reminder (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start one reminder": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,783 @@
+{
+  "id": "spW2Quotation",
+  "name": "SalesPilot 2 - Quotation Automation",
+  "active": false,
+  "nodes": [
+    {
+      "id": "0b8ce800-4f6d-5921-8c7f-0aa4189bd810",
+      "name": "Quotation requested",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "quotation",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "db37aee1-d668-5d35-ac60-b5e9f390f04e",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      }
+    },
+    {
+      "id": "b940ad6c-feae-5d70-9cde-068d6aa0220c",
+      "name": "Match products",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/v1/rfqs/{{ parseInt($('Quotation requested').first().json.body.rfq_id) }}/match",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "a81f1aca-4b5d-54d3-8947-72de926bb176",
+      "name": "Can be quoted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        480,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cbf4527f-2c95-4238-88e0-69566df2649e",
+              "leftValue": "={{ $json.quotable }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1f0cada9-6b5d-5e4b-b6c5-968b3c7de80e",
+      "name": "Draft quotation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/v1/rfqs/{{ parseInt($('Quotation requested').first().json.body.rfq_id) }}/quotation",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "3edfd4bb-bc3a-56b1-8bdc-b2b5c0749831",
+      "name": "Request quotation approval",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/v1/quotations/{{ $json.id }}/approval",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ callback_url: $execution.resumeUrl }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "95e6d10a-ea68-591c-8fff-beb7728b123b",
+      "name": "Request clarification approval",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/v1/rfqs/{{ parseInt($('Quotation requested').first().json.body.rfq_id) }}/clarification",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ callback_url: $execution.resumeUrl }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "4473b84b-fba1-5d72-a67b-d9a64036a106",
+      "name": "Approval",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1200,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "approval_id",
+              "value": "={{ $json.id }}",
+              "type": "number"
+            },
+            {
+              "id": "a2",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "kind",
+              "value": "={{ $json.entity_type }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "255a2a54-244b-59c1-afc3-fb0b7a1f3ca9",
+      "name": "Log approval requested",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'quotation', n8n_execution_id: String($execution.id), rfq_id: parseInt($('Quotation requested').first().json.body.rfq_id), step: $json.kind + '_approval_requested', status: 'succeeded' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c1c6dc07-3f07-5e58-a312-621b50c4a667",
+      "name": "Decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1440,
+        200
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "fecf734c-7916-452a-a64e-8a8a3b1cc07b",
+                    "leftValue": "={{ ['approved', 'edited'].includes($json.status) ? 'granted' : $json.status === 'rejected' ? 'rejected' : $runIndex < 72 ? 'wait' : 'timed_out' }}",
+                    "rightValue": "granted",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "granted"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a6683985-d897-4b2d-8fed-18bd9f9c66ff",
+                    "leftValue": "={{ ['approved', 'edited'].includes($json.status) ? 'granted' : $json.status === 'rejected' ? 'rejected' : $runIndex < 72 ? 'wait' : 'timed_out' }}",
+                    "rightValue": "rejected",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "rejected"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "dcaed218-9e5b-4eac-ba6a-eb18e2359f8b",
+                    "leftValue": "={{ ['approved', 'edited'].includes($json.status) ? 'granted' : $json.status === 'rejected' ? 'rejected' : $runIndex < 72 ? 'wait' : 'timed_out' }}",
+                    "rightValue": "wait",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "wait"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d4701408-7fd7-42e7-87e5-8f67d201ccc6",
+                    "leftValue": "={{ ['approved', 'edited'].includes($json.status) ? 'granted' : $json.status === 'rejected' ? 'rejected' : $runIndex < 72 ? 'wait' : 'timed_out' }}",
+                    "rightValue": "timed_out",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "timed_out"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2602ceaa-922e-540e-b6b8-1f246f900cf0",
+      "name": "Wait for human decision",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.3,
+      "position": [
+        1680,
+        400
+      ],
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 1,
+        "resumeUnit": "hours",
+        "options": {}
+      },
+      "webhookId": "4595112a-ccaf-555c-9c98-0bad39e37833"
+    },
+    {
+      "id": "53eca5bb-7303-5e69-9abc-59dfbc528c6a",
+      "name": "Check approval",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1920,
+        400
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=http://backend:8000/api/v1/approvals/{{ $('Approval').first().json.approval_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "0f91efe8-6dc6-53f1-b789-b8cf17a643aa",
+      "name": "Send approved message (simulated)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/v1/approvals/{{ $('Approval').first().json.approval_id }}/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "da6952da-c0d1-5f6a-bd3a-29c552485a8f",
+      "name": "Log message sent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1920,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'quotation', n8n_execution_id: String($execution.id), rfq_id: parseInt($('Quotation requested').first().json.body.rfq_id), step: 'message_sent', status: 'succeeded' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "2d5e8e77-900f-59e3-b079-af872cf19829",
+      "name": "Log rejected",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'quotation', n8n_execution_id: String($execution.id), rfq_id: parseInt($('Quotation requested').first().json.body.rfq_id), step: 'approval_rejected', status: 'succeeded' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "a23f084a-e966-54d4-8b3e-a8fec9a5c744",
+      "name": "Log approval timed out",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        600
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'quotation', n8n_execution_id: String($execution.id), rfq_id: parseInt($('Quotation requested').first().json.body.rfq_id), step: 'approval_timed_out', status: 'failed', error: 'No decision within 72 hours. The message is still waiting on the Approvals page.' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d51d62e8-6ba7-5265-b6d3-5f283f1635a7",
+      "name": "Log failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2160,
+        600
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'quotation', n8n_execution_id: String($execution.id), rfq_id: parseInt($('Quotation requested').first().json.body.rfq_id), step: $prevNode.name.slice(0, 100), status: 'failed', error: (typeof $json.error === 'string' ? $json.error : ($json.error?.message ?? JSON.stringify($json))).slice(0, 4000) }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Request quotation approval": {
+      "main": [
+        [
+          {
+            "node": "Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request clarification approval": {
+      "main": [
+        [
+          {
+            "node": "Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval": {
+      "main": [
+        [
+          {
+            "node": "Log approval requested",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision": {
+      "main": [
+        [
+          {
+            "node": "Send approved message (simulated)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log rejected",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait for human decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log approval timed out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for human decision": {
+      "main": [
+        [
+          {
+            "node": "Check approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check approval": {
+      "main": [
+        [
+          {
+            "node": "Decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send approved message (simulated)": {
+      "main": [
+        [
+          {
+            "node": "Log message sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quotation requested": {
+      "main": [
+        [
+          {
+            "node": "Match products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match products": {
+      "main": [
+        [
+          {
+            "node": "Can be quoted?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can be quoted?": {
+      "main": [
+        [
+          {
+            "node": "Draft quotation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Request clarification approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft quotation": {
+      "main": [
+        [
+          {
+            "node": "Request quotation approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,646 @@
+{
+  "id": "spW1RfqIntake",
+  "name": "SalesPilot 1 - RFQ Intake",
+  "active": false,
+  "nodes": [
+    {
+      "id": "82154d98-368d-5e36-920d-146e6c42d21b",
+      "name": "RFQ received",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rfq-intake",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "baff39bc-116d-5c07-81a0-8545f8563115",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      }
+    },
+    {
+      "id": "6afe737b-8105-5d64-9f57-16e2fda4fc5f",
+      "name": "Validate request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Reject malformed requests before anything is stored. The backend validates\n// again; this gives the sender an immediate, specific answer.\nconst body = $input.first().json.body ?? {};\nconst errors = [];\nconst isText = (value) => typeof value === 'string' && value.trim() !== '';\n\nif (!isText(body.text)) errors.push('text is required');\nelse if (body.text.length > 10000) errors.push('text must be at most 10000 characters');\nif (!['email', 'web_form'].includes(body.source)) errors.push(\"source must be 'email' or 'web_form'\");\nif (body.sender_email != null && !/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(String(body.sender_email))) {\n  errors.push('sender_email is not a valid email address');\n}\nif (body.sender_name != null && body.sender_email == null) errors.push('sender_name requires sender_email');\nif (body.message_id != null && !/^[\\w.@<>+-]{1,150}$/.test(String(body.message_id))) {\n  errors.push('message_id must be 1 to 150 letters, digits or . _ - + @ < >');\n}\n\nconst rfq = { source: body.source, text: body.text };\nif (body.sender_email != null) rfq.sender_email = body.sender_email;\nif (body.sender_name != null) rfq.sender_name = body.sender_name;\n\n// A sender's own id (an email Message-ID, a form submission id) makes a\n// redelivery of the same message a no-op. Without one, the key is unique to\n// this delivery and stays the same when a node below is retried.\nconst idempotency_key = body.message_id != null\n  ? `intake-${body.message_id}`\n  : `n8n-execution-${$execution.id}`;\n\nreturn [{ json: { valid: errors.length === 0, errors, idempotency_key, rfq } }];\n"
+      }
+    },
+    {
+      "id": "df11f259-830a-57cf-ae73-d33bcef71165",
+      "name": "Request valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        480,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1478b204-49ba-4b18-b988-10024dc23f05",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4b5a481b-7a4d-550c-a3eb-b853415760b3",
+      "name": "Respond: invalid request",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        720,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'invalid_request', details: $json.errors }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "0e9d80b4-ea48-5a3d-a0d7-3223664dcefd",
+      "name": "Store RFQ",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/rfqs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.idempotency_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.rfq) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "21c4ff80-e7c7-5041-8d29-a0d07d1b8cca",
+      "name": "Respond: accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        960,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ rfq_id: $json.id, status: $json.status, duplicate_of_id: $json.duplicate_of_id }) }}",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "a885dae5-4cfb-5224-881b-76d29f4687e0",
+      "name": "Respond: could not store",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        960,
+        600
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'rfq_not_stored' }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      }
+    },
+    {
+      "id": "7af848fe-e6e7-5fec-8a56-8c4e9123697f",
+      "name": "What next?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1200,
+        200
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "8d24b42a-c70e-445f-a574-db3bd0ca5109",
+                    "leftValue": "={{ ['received', 'failed'].includes($('Store RFQ').first().json.status) ? 'process' : $('Store RFQ').first().json.status === 'duplicate' ? 'duplicate' : 'already_processed' }}",
+                    "rightValue": "process",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "process"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "744dc741-f7ae-4e50-9eb3-c0c6c06dc5c1",
+                    "leftValue": "={{ ['received', 'failed'].includes($('Store RFQ').first().json.status) ? 'process' : $('Store RFQ').first().json.status === 'duplicate' ? 'duplicate' : 'already_processed' }}",
+                    "rightValue": "duplicate",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "duplicate"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c5880f8f-e8fd-45b1-947b-cabc76a6e2a8",
+                    "leftValue": "={{ ['received', 'failed'].includes($('Store RFQ').first().json.status) ? 'process' : $('Store RFQ').first().json.status === 'duplicate' ? 'duplicate' : 'already_processed' }}",
+                    "rightValue": "already_processed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "already_processed"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "08114e7c-45f7-5ca4-9d0c-79fe3f004e65",
+      "name": "Log duplicate ignored",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'rfq_intake', n8n_execution_id: String($execution.id), rfq_id: $('Store RFQ').first().json.id, step: 'duplicate_ignored', status: 'succeeded' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "8024f22f-d182-50d7-9215-8018da5d9c1c",
+      "name": "Log redelivery ignored",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1440,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'rfq_intake', n8n_execution_id: String($execution.id), rfq_id: $('Store RFQ').first().json.id, step: 'redelivery_ignored', status: 'succeeded' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "50240d42-afa5-5651-a28b-1568878d58e6",
+      "name": "Extract requirements (AI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1440,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/v1/rfqs/{{ $('Store RFQ').first().json.id }}/extract",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "f694bdd7-8534-5e88-b852-86f8b774a57a",
+      "name": "Log extracted",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'rfq_intake', n8n_execution_id: String($execution.id), rfq_id: $('Store RFQ').first().json.id, step: 'extracted', status: 'succeeded' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "4cb773fb-94b8-5934-97c1-3ba8131b066d",
+      "name": "Start quotation workflow",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/quotation",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ rfq_id: $('Store RFQ').first().json.id }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "37b1375a-ef19-5f1d-96c3-0610498b32b0",
+      "name": "Start lead workflow",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/lead-qualification",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ rfq_id: $('Store RFQ').first().json.id }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "f2e0190d-d773-534f-b8dd-3bba6d8c719d",
+      "name": "Log failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1920,
+        600
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'rfq_intake', n8n_execution_id: String($execution.id), rfq_id: $('Store RFQ').isExecuted ? ($('Store RFQ').first().json.id ?? null) : null, step: $prevNode.name.slice(0, 100), status: 'failed', error: (typeof $json.error === 'string' ? $json.error : ($json.error?.message ?? JSON.stringify($json))).slice(0, 4000) }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "RFQ received": {
+      "main": [
+        [
+          {
+            "node": "Validate request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate request": {
+      "main": [
+        [
+          {
+            "node": "Request valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request valid?": {
+      "main": [
+        [
+          {
+            "node": "Store RFQ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond: invalid request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store RFQ": {
+      "main": [
+        [
+          {
+            "node": "Respond: accepted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond: could not store",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond: accepted": {
+      "main": [
+        [
+          {
+            "node": "What next?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What next?": {
+      "main": [
+        [
+          {
+            "node": "Extract requirements (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log duplicate ignored",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log redelivery ignored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract requirements (AI)": {
+      "main": [
+        [
+          {
+            "node": "Log extracted",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Start quotation workflow",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Start lead workflow",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start quotation workflow": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start lead workflow": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

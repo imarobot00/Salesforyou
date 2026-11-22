@@ -1,0 +1,294 @@
+{
+  "id": "spW3LeadScoring",
+  "name": "SalesPilot 3 - Lead Qualification",
+  "active": false,
+  "nodes": [
+    {
+      "id": "b0f24120-98e9-5562-874a-5c864cd27603",
+      "name": "Lead qualification requested",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-qualification",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "b623ff86-04b1-5839-bb5e-1432952d8e58",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      }
+    },
+    {
+      "id": "9fcfaf50-5c55-5403-b58a-10f8ad50c7c8",
+      "name": "Match products",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/v1/rfqs/{{ parseInt($('Lead qualification requested').first().json.body.rfq_id) }}/match",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "411b70f0-f9e4-577a-a705-4f2764654eb3",
+      "name": "Score lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/v1/rfqs/{{ parseInt($('Lead qualification requested').first().json.body.rfq_id) }}/lead",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "1f3d4ebf-48b7-5948-b306-8aba2988c40d",
+      "name": "Log lead scored",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'lead_qualification', n8n_execution_id: String($execution.id), rfq_id: parseInt($('Lead qualification requested').first().json.body.rfq_id), step: 'lead_scored_' + $json.priority, status: 'succeeded' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0f96c872-c109-56d7-a074-fbe43d8dd01e",
+      "name": "High priority?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        720,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c2127f06-c0c1-4d86-83d4-eb802c69c86d",
+              "leftValue": "={{ $json.priority }}",
+              "rightValue": "high",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "64e9b7a3-3ece-5f03-b00f-f49a5ef14f0b",
+      "name": "Notify sales team (internal log)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'lead_qualification', n8n_execution_id: String($execution.id), rfq_id: parseInt($('Lead qualification requested').first().json.body.rfq_id), step: 'high_priority_alert', status: 'succeeded' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c7b410a6-954e-50fc-81ee-35edb7f2b303",
+      "name": "Log failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'lead_qualification', n8n_execution_id: String($execution.id), rfq_id: parseInt($('Lead qualification requested').first().json.body.rfq_id), step: $prevNode.name.slice(0, 100), status: 'failed', error: (typeof $json.error === 'string' ? $json.error : ($json.error?.message ?? JSON.stringify($json))).slice(0, 4000) }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Lead qualification requested": {
+      "main": [
+        [
+          {
+            "node": "Match products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match products": {
+      "main": [
+        [
+          {
+            "node": "Score lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score lead": {
+      "main": [
+        [
+          {
+            "node": "Log lead scored",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "High priority?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High priority?": {
+      "main": [
+        [
+          {
+            "node": "Notify sales team (internal log)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
