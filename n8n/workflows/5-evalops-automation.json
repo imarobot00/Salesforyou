@@ -1,0 +1,704 @@
+{
+  "id": "spW5EvalOps",
+  "name": "SalesPilot 5 - EvalOps Automation",
+  "active": false,
+  "nodes": [
+    {
+      "id": "ff0e3cdf-2709-5608-b98a-7c4cb343ae6d",
+      "name": "Every night at 02:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 2,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "02b9a1b1-a458-5b76-8c57-84a4b45833c4",
+      "name": "Run evaluation now",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "evalops-run",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "ad979dc7-811e-550b-84d4-06e6eefdfd9a",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      }
+    },
+    {
+      "id": "bddb42f5-902f-5e55-947a-d0ebaa8aa63c",
+      "name": "Start evaluation run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/eval-runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body?.model ? { model: $json.body.model } : {}) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "d5b37407-8c77-5b70-8beb-4b0f2be8a442",
+      "name": "Run",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "run_id",
+              "value": "={{ $json.id }}",
+              "type": "number"
+            },
+            {
+              "id": "r2",
+              "name": "model",
+              "value": "={{ $json.model }}",
+              "type": "string"
+            },
+            {
+              "id": "r3",
+              "name": "total_cases",
+              "value": "={{ $json.total_cases }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e2d46956-a76d-5cca-81e8-d0ee3007e77a",
+      "name": "Log run started",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        -200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'evalops', n8n_execution_id: String($execution.id), rfq_id: null, step: 'run_' + $('Run').first().json.run_id + '_started', status: 'started' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "3a6d139f-75e5-5727-b88c-5879fa64564a",
+      "name": "Wait 30 seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.3,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "webhookId": "642f96f4-2a9d-5d15-bc47-b0d154e01d03"
+    },
+    {
+      "id": "29e9826f-48a2-55b5-aaa5-9b85db9b239f",
+      "name": "Check run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=http://backend:8000/api/v1/eval-runs/{{ $('Run').first().json.run_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "6dad5612-506e-5a4b-9f89-20020e29da4c",
+      "name": "Run finished?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "8451a8d9-2f76-4666-9f9b-12678241b715",
+                    "leftValue": "={{ $json.status === 'completed' ? ($json.regression.status === 'passed' ? 'passed' : 'degraded') : $json.status === 'failed' ? 'failed' : $runIndex < 120 ? 'running' : 'timed_out' }}",
+                    "rightValue": "passed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "passed"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "dcc97f15-c73e-45ab-92b6-5120a397d76d",
+                    "leftValue": "={{ $json.status === 'completed' ? ($json.regression.status === 'passed' ? 'passed' : 'degraded') : $json.status === 'failed' ? 'failed' : $runIndex < 120 ? 'running' : 'timed_out' }}",
+                    "rightValue": "degraded",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "degraded"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d374c21a-c043-4f94-9690-97ddf759f4d9",
+                    "leftValue": "={{ $json.status === 'completed' ? ($json.regression.status === 'passed' ? 'passed' : 'degraded') : $json.status === 'failed' ? 'failed' : $runIndex < 120 ? 'running' : 'timed_out' }}",
+                    "rightValue": "failed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "failed"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a33f53ef-504b-45c9-997d-0cbd62d84755",
+                    "leftValue": "={{ $json.status === 'completed' ? ($json.regression.status === 'passed' ? 'passed' : 'degraded') : $json.status === 'failed' ? 'failed' : $runIndex < 120 ? 'running' : 'timed_out' }}",
+                    "rightValue": "running",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "running"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "eaf1a714-0232-4f17-a0be-1774a1312fcd",
+                    "leftValue": "={{ $json.status === 'completed' ? ($json.regression.status === 'passed' ? 'passed' : 'degraded') : $json.status === 'failed' ? 'failed' : $runIndex < 120 ? 'running' : 'timed_out' }}",
+                    "rightValue": "timed_out",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "timed_out"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fa97bdf7-eaf5-5405-a614-64bb8f151b11",
+      "name": "Log run passed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1440,
+        -200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'evalops', n8n_execution_id: String($execution.id), rfq_id: null, step: 'run_' + $('Run').first().json.run_id + '_passed', status: 'succeeded' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "79d668b3-4790-5e1c-9030-344b4952153d",
+      "name": "Alert: performance degraded",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'evalops', n8n_execution_id: String($execution.id), rfq_id: null, step: 'run_' + $('Run').first().json.run_id + '_degraded', status: 'failed', error: $json.regression.checks.filter(c => !c.passed).map(c => c.metric + ': ' + c.detail).join('; ').slice(0, 4000) }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "338e2315-e48b-5428-b957-2119dee1545c",
+      "name": "Log run failed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1440,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'evalops', n8n_execution_id: String($execution.id), rfq_id: null, step: 'run_' + $('Run').first().json.run_id + '_failed', status: 'failed', error: String($json.error ?? 'unknown error').slice(0, 4000) }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "761b6fae-0ddd-584b-947d-4ba31af2145f",
+      "name": "Log run timed out",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1440,
+        600
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'evalops', n8n_execution_id: String($execution.id), rfq_id: null, step: 'run_' + $('Run').first().json.run_id + '_timed_out', status: 'failed', error: 'The run was still in progress after 60 minutes.' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "12e7e356-a5f9-53c0-b466-766f88393d16",
+      "name": "Generate report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=http://backend:8000/api/v1/eval-runs/{{ $('Run').first().json.run_id }}/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "7ac70c50-1529-5a94-a643-a8f3e2b11b10",
+      "name": "Log failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1920,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/v1/workflow-executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'evalops', n8n_execution_id: String($execution.id), rfq_id: null, step: $prevNode.name.slice(0, 100), status: 'failed', error: (typeof $json.error === 'string' ? $json.error : ($json.error?.message ?? JSON.stringify($json))).slice(0, 4000) }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "salespilotApiKey",
+          "name": "SalesPilot API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every night at 02:00": {
+      "main": [
+        [
+          {
+            "node": "Start evaluation run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run evaluation now": {
+      "main": [
+        [
+          {
+            "node": "Start evaluation run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start evaluation run": {
+      "main": [
+        [
+          {
+            "node": "Run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Log run started",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait 30 seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30 seconds": {
+      "main": [
+        [
+          {
+            "node": "Check run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check run": {
+      "main": [
+        [
+          {
+            "node": "Run finished?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run finished?": {
+      "main": [
+        [
+          {
+            "node": "Log run passed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert: performance degraded",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log run failed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 30 seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log run timed out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log run passed": {
+      "main": [
+        [
+          {
+            "node": "Generate report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert: performance degraded": {
+      "main": [
+        [
+          {
+            "node": "Generate report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate report": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Log failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

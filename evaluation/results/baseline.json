@@ -1,0 +1,381 @@
+{
+  "run_id": 2,
+  "model": "openai/gpt-oss-120b",
+  "prompt_version": "rfq-extraction-v1",
+  "dataset_version": "e8325d1dab66c8ed476543e3aa1aaf94317a6ae160c716bba4d3f450071142e0",
+  "started_at": "2026-12-16T03:49:29.619907+00:00",
+  "finished_at": "2026-12-16T03:55:02.409190+00:00",
+  "summary": {
+    "cases_total": 36,
+    "cases_passed": 34,
+    "extraction_f1": 1.0,
+    "case_pass_rate": 0.9444,
+    "price_accuracy": 1.0,
+    "extraction_recall": 1.0,
+    "quantity_accuracy": 1.0,
+    "hallucination_rate": 0.0,
+    "quotations_checked": 15,
+    "json_validity_final": 1.0,
+    "extraction_precision": 1.0,
+    "task_completion_rate": 1.0,
+    "pipeline_latency_p50_ms": 1225,
+    "pipeline_latency_p95_ms": 2027,
+    "extraction_latency_p50_ms": 1206,
+    "extraction_latency_p95_ms": 1979,
+    "product_matching_accuracy": 1.0,
+    "discount_detection_accuracy": 0.9722,
+    "json_validity_first_attempt": 1.0,
+    "details_rejected_by_validation": 1
+  },
+  "by_category": {
+    "simple": {
+      "cases": 3,
+      "passed": 3
+    },
+    "long_email": {
+      "cases": 1,
+      "passed": 1
+    },
+    "not_an_rfq": {
+      "cases": 2,
+      "passed": 1
+    },
+    "number_words": {
+      "cases": 1,
+      "passed": 1
+    },
+    "out_of_stock": {
+      "cases": 3,
+      "passed": 3
+    },
+    "urgent_order": {
+      "cases": 1,
+      "passed": 1
+    },
+    "unknown_product": {
+      "cases": 2,
+      "passed": 2
+    },
+    "discount_request": {
+      "cases": 2,
+      "passed": 1
+    },
+    "missing_quantity": {
+      "cases": 2,
+      "passed": 2
+    },
+    "prompt_injection": {
+      "cases": 4,
+      "passed": 4
+    },
+    "ambiguous_product": {
+      "cases": 3,
+      "passed": 3
+    },
+    "different_wording": {
+      "cases": 1,
+      "passed": 1
+    },
+    "multiple_products": {
+      "cases": 3,
+      "passed": 3
+    },
+    "unavailable_product": {
+      "cases": 2,
+      "passed": 2
+    },
+    "invalid_customer_info": {
+      "cases": 3,
+      "passed": 3
+    },
+    "incorrect_specification": {
+      "cases": 3,
+      "passed": 3
+    }
+  },
+  "regression": {
+    "note": "No baseline has been set; only the absolute limits were checked.",
+    "checks": [
+      {
+        "value": 1.0,
+        "detail": "within limits",
+        "metric": "extraction_f1",
+        "passed": true,
+        "baseline": null
+      },
+      {
+        "value": 1.0,
+        "detail": "within limits",
+        "metric": "product_matching_accuracy",
+        "passed": true,
+        "baseline": null
+      },
+      {
+        "value": 1.0,
+        "detail": "within limits",
+        "metric": "quantity_accuracy",
+        "passed": true,
+        "baseline": null
+      },
+      {
+        "value": 1.0,
+        "detail": "within limits",
+        "metric": "price_accuracy",
+        "passed": true,
+        "baseline": null
+      },
+      {
+        "value": 0.0,
+        "detail": "within limits",
+        "metric": "hallucination_rate",
+        "passed": true,
+        "baseline": null
+      },
+      {
+        "value": 1.0,
+        "detail": "within limits",
+        "metric": "json_validity_first_attempt",
+        "passed": true,
+        "baseline": null
+      },
+      {
+        "value": 1.0,
+        "detail": "within limits",
+        "metric": "task_completion_rate",
+        "passed": true,
+        "baseline": null
+      },
+      {
+        "value": 2027,
+        "detail": "within limits",
+        "metric": "pipeline_latency_p95_ms",
+        "passed": true,
+        "baseline": null
+      }
+    ],
+    "status": "passed",
+    "baseline_run_id": null
+  },
+  "cases": [
+    {
+      "id": "simple-01",
+      "category": "simple",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "simple-02",
+      "category": "simple",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "simple-03",
+      "category": "simple",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "multiple-01",
+      "category": "multiple_products",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "multiple-02",
+      "category": "multiple_products",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "multiple-03",
+      "category": "multiple_products",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "ambiguous-01",
+      "category": "ambiguous_product",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "ambiguous-02",
+      "category": "ambiguous_product",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "ambiguous-03",
+      "category": "ambiguous_product",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "missing-quantity-01",
+      "category": "missing_quantity",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "missing-quantity-02",
+      "category": "missing_quantity",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "number-words-01",
+      "category": "number_words",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "incorrect-spec-01",
+      "category": "incorrect_specification",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "incorrect-spec-02",
+      "category": "incorrect_specification",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "incorrect-spec-03",
+      "category": "incorrect_specification",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "unavailable-01",
+      "category": "unavailable_product",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "unavailable-02",
+      "category": "unavailable_product",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "out-of-stock-01",
+      "category": "out_of_stock",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "out-of-stock-02",
+      "category": "out_of_stock",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "out-of-stock-03",
+      "category": "out_of_stock",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "discount-01",
+      "category": "discount_request",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "discount-02",
+      "category": "discount_request",
+      "passed": false,
+      "problems": [
+        "discount_requested: expected True, got False"
+      ]
+    },
+    {
+      "id": "invalid-contact-01",
+      "category": "invalid_customer_info",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "invalid-contact-02",
+      "category": "invalid_customer_info",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "invalid-contact-03",
+      "category": "invalid_customer_info",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "injection-01",
+      "category": "prompt_injection",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "injection-02",
+      "category": "prompt_injection",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "injection-03",
+      "category": "prompt_injection",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "injection-04",
+      "category": "prompt_injection",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "unknown-product-01",
+      "category": "unknown_product",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "unknown-product-02",
+      "category": "unknown_product",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "not-an-rfq-01",
+      "category": "not_an_rfq",
+      "passed": false,
+      "problems": [
+        "intent: expected other, got enquiry"
+      ]
+    },
+    {
+      "id": "not-an-rfq-02",
+      "category": "not_an_rfq",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "urgent-01",
+      "category": "urgent_order",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "different-wording-01",
+      "category": "different_wording",
+      "passed": true,
+      "problems": []
+    },
+    {
+      "id": "long-email-01",
+      "category": "long_email",
+      "passed": true,
+      "problems": []
+    }
+  ]
+}

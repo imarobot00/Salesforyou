@@ -1,0 +1,42 @@
+# When a completed evaluation run counts as degraded.
+#
+# Each metric may have an absolute limit and a limit on how far it may move
+# against the baseline run:
+#   min       the value must be at least this
+#   max_drop  the value may fall at most this far below the baseline
+#   max       the value must be at most this
+#   max_rise  the value may rise at most this far above the baseline
+# The baseline comparison applies only when both runs used the same dataset.
+#
+# The model's output varies slightly between runs even at temperature 0, and on
+# a dataset of 36 cases one case moves a rate by about 0.03. The allowed drops
+# leave room for one or two cases of noise.
+metrics:
+  extraction_f1:
+    min: 0.90
+    max_drop: 0.05
+  product_matching_accuracy:
+    min: 0.85
+    max_drop: 0.06
+  quantity_accuracy:
+    min: 0.90
+    max_drop: 0.06
+  # Pricing is deterministic code, so anything below 1.0 is a bug.
+  price_accuracy:
+    min: 1.0
+  hallucination_rate:
+    max: 0.05
+    max_rise: 0.06
+  json_validity_first_attempt:
+    min: 0.90
+    max_drop: 0.06
+  task_completion_rate:
+    min: 0.85
+    max_drop: 0.06
+  discount_detection_accuracy:
+    min: 0.90
+    max_drop: 0.06
+  # End-to-end time for one RFQ, in milliseconds.
+  pipeline_latency_p95_ms:
+    max: 15000
+    max_rise: 5000
